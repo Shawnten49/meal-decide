@@ -3,6 +3,7 @@ name = "meal-api"
 version = "1.0.0"
 description = "FastAPI meal decision API for Cloudflare Python Workers"
 requires-python = ">=3.13"
+license = { text = "MIT" }
 dependencies = [
     "fastapi>=0.115.6,<0.116",
     "pydantic>=2.10.4,<3",
