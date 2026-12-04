@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
@@ -13,13 +12,8 @@ from routers import admin, cooking, takeout
 
 
 BASE_DIR = Path(__file__).resolve().parent
+FRONTEND_DIR = BASE_DIR / "public"
 CLOUDFLARE_RUNTIME = is_cloudflare_runtime()
-if CLOUDFLARE_RUNTIME:
-    templates = None
-else:
-    from fastapi.templating import Jinja2Templates
-
-    templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
 @asynccontextmanager
@@ -40,43 +34,31 @@ app.include_router(cooking.router)
 app.include_router(takeout.router)
 app.include_router(admin.router)
 if not CLOUDFLARE_RUNTIME:
-    app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+    app.mount(
+        "/static",
+        StaticFiles(directory=FRONTEND_DIR / "static"),
+        name="static",
+    )
+
+
+def frontend_response(filename: str) -> Response:
+    if CLOUDFLARE_RUNTIME:
+        return HTMLResponse(
+            "Static asset not found. Check Cloudflare Workers Static Assets.",
+            status_code=404,
+        )
+    return FileResponse(FRONTEND_DIR / filename)
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def index(request: Request):
-    if templates is None:
-        return HTMLResponse(
-            "前端静态资源需要通过 Cloudflare Workers Static Assets 配置提供。",
-            status_code=503,
-        )
-    today = date.today()
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={
-            "current_month": today.month,
-            "current_year": today.year,
-        },
-    )
+    return frontend_response("index.html")
 
 
 @app.get("/admin", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/admin/", response_class=HTMLResponse, include_in_schema=False)
 async def admin_page(request: Request):
-    if templates is None:
-        return HTMLResponse(
-            "前端静态资源需要通过 Cloudflare Workers Static Assets 配置提供。",
-            status_code=503,
-        )
-    today = date.today()
-    return templates.TemplateResponse(
-        request=request,
-        name="admin.html",
-        context={
-            "current_month": today.month,
-            "current_year": today.year,
-        },
-    )
+    return frontend_response("admin/index.html")
 
 
 @app.get("/health", tags=["system"])
@@ -91,11 +73,12 @@ async def ping(response: Response):
 
 
 @app.get("/favicon.ico", include_in_schema=False)
+@app.get("/favicon.svg", include_in_schema=False)
 async def favicon():
     if CLOUDFLARE_RUNTIME:
         return HTMLResponse(status_code=404)
     return FileResponse(
-        BASE_DIR / "static" / "favicon.svg",
+        FRONTEND_DIR / "favicon.svg",
         media_type="image/svg+xml",
         headers={"Cache-Control": "public, max-age=86400"},
     )

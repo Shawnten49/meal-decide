@@ -146,6 +146,14 @@
         }
     }
 
+    function updateDisplayDate() {
+        const now = new Date();
+        const label = $("#site-date-label");
+        if (label) {
+            label.textContent = `${now.getFullYear()} · ${now.getMonth() + 1} 月`;
+        }
+    }
+
     function renderSeasonalIngredients() {
         if (!state.seasonalIngredients.length) {
             elements.seasonalList.innerHTML = '<span class="season-chip rounded-full px-3 py-2 text-xs font-semibold">这个月的当季食材还在路上</span>';
@@ -793,6 +801,7 @@
     }
 
     async function initialize() {
+        updateDisplayDate();
         bindEvents();
         updateCookingContext();
         updateSelectedRecipeCount();

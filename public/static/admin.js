@@ -618,6 +618,15 @@
         });
     }
 
+    function updateDisplayDate() {
+        const now = new Date();
+        const label = $("#admin-date-label");
+        if (label) {
+            label.textContent = `${now.getFullYear()} · ${now.getMonth() + 1} 月`;
+        }
+    }
+
+    updateDisplayDate();
     populateMonths();
     bindEvents();
     activateSection("ingredients");

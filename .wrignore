@@ -37,9 +37,9 @@ seed_data.json
 *.port
 .DS_Store
 
-# Local-only UI and development files
-templates/
-static/
+# public/ is intentionally not excluded because it is deployed as Static Assets.
+
+# Local-only development files
 import_seed.py
 test_*.py
 tests/
