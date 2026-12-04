@@ -71,7 +71,19 @@ find_bootstrap_python() {
 }
 
 dependencies_ready() {
-    "$1" -c "import fastapi, uvicorn, jinja2, pydantic" >/dev/null 2>&1
+    "$1" -c "import aiosqlite, fastapi, uvicorn, jinja2, pydantic" >/dev/null 2>&1
+}
+
+find_uv() {
+    if command -v uv >/dev/null 2>&1; then
+        command -v uv
+        return 0
+    fi
+    if [[ -x "$HOME/.local/bin/uv" ]]; then
+        printf '%s\n' "$HOME/.local/bin/uv"
+        return 0
+    fi
+    return 1
 }
 
 if [[ -n "${PYTHON_BIN:-}" ]]; then
@@ -82,7 +94,7 @@ if [[ -n "${PYTHON_BIN:-}" ]]; then
     APP_PYTHON="$PYTHON_BIN"
     if ! dependencies_ready "$APP_PYTHON"; then
         echo "启动失败：指定的 Python 环境缺少项目依赖。"
-        echo "请执行: ${APP_PYTHON} -m pip install -r ${APP_DIR}/requirements.txt"
+        echo "请先执行: cd ${APP_DIR} && uv sync"
         exit 1
     fi
 else
@@ -102,10 +114,25 @@ else
     APP_PYTHON="$VENV_DIR/bin/python"
     if ! dependencies_ready "$APP_PYTHON"; then
         echo "正在安装项目依赖..."
-        if ! "$APP_PYTHON" -m pip install \
-            --disable-pip-version-check \
-            -r "$APP_DIR/requirements.txt"; then
-            echo "启动失败：项目依赖安装失败，请检查网络或 pip 配置。"
+        UV_BIN="$(find_uv || true)"
+        if [[ -n "$UV_BIN" ]]; then
+            if ! (cd "$APP_DIR" && "$UV_BIN" sync); then
+                echo "启动失败：uv sync 执行失败，请检查网络或依赖配置。"
+                exit 1
+            fi
+        else
+            if ! "$APP_PYTHON" -m pip install --disable-pip-version-check \
+                "fastapi==0.115.6" \
+                "pydantic==2.10.4" \
+                "jinja2==3.1.5" \
+                "uvicorn[standard]==0.34.0" \
+                "aiosqlite==0.20.0"; then
+                echo "启动失败：项目依赖安装失败，请检查网络或 pip 配置。"
+                exit 1
+            fi
+        fi
+        if ! dependencies_ready "$APP_PYTHON"; then
+            echo "启动失败：依赖安装完成，但项目环境仍缺少必要模块。"
             exit 1
         fi
     fi

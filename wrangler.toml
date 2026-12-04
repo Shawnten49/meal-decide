@@ -1,0 +1,41 @@
+name = "meal-api"
+main = "main.py"
+compatibility_date = "2026-12-04"
+compatibility_flags = ["python_workers"]
+
+[python_modules]
+exclude = [
+  "**/*.pyc",
+  "**/__pycache__/**",
+  "**/*.pyi",
+  "**/dist-info/sboms/**",
+  "**/dist-info/licenses/**",
+  "**/dist-info/RECORD",
+  "**/dist-info/WHEEL",
+  "**/dist-info/INSTALLER",
+  "**/dist-info/REQUESTED",
+  "**/dist-info/entry_points.txt",
+  "**/dist-info/top_level.txt",
+  "pydantic/v1/**",
+  "pydantic/mypy.py",
+  "pydantic/plugin/**",
+  "pydantic/deprecated/**",
+  "pydantic/experimental/**",
+  "pydantic/color.py",
+  "pydantic/root_model.py",
+  "anyio/pytest_plugin.py",
+  "anyio/_backends/_trio.py",
+  "starlette/testclient.py",
+  "annotated_types/test_cases.py",
+  "fastapi/cli.py",
+  "fastapi/__main__.py",
+]
+
+routes = [
+  { pattern = "meal.shawn99.top", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "meal-db"
+database_id = "907f4286-d7ad-496b-9aed-9c5c141fdf2e"

@@ -6,7 +6,7 @@ from pathlib import Path
 from database import (
     DB_PATH,
     create_tables,
-    get_db,
+    get_db_connection,
     load_seed_data,
     seed_database,
 )
@@ -21,7 +21,7 @@ def import_seed_data(
 ) -> dict[str, int]:
     """从 JSON 文件自动导入种子数据到 SQLite（幂等执行，已存在唯一键则跳过）。"""
     payload = load_seed_data(json_path)
-    with get_db(db_path) as conn:
+    with get_db_connection(db_path) as conn:
         create_tables(conn)
         return seed_database(conn, payload)
 

@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from database import get_connection
+from database import DatabaseAdapter, DatabaseIntegrityError, get_db
 from models import (
     AdminIngredientCreate,
     AdminIngredientListResponse,
@@ -71,34 +70,40 @@ def _takeout_response(row: Any) -> AdminTakeoutPlaceResponse:
     )
 
 
-def _ingredient_row_or_404(item_id: int) -> Any:
-    with get_connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM seasonal_ingredients WHERE id = ?",
-            (item_id,),
-        ).fetchone()
+async def _ingredient_row_or_404(
+    db: DatabaseAdapter,
+    item_id: int,
+) -> dict[str, Any]:
+    row = await db.fetch_one(
+        "SELECT * FROM seasonal_ingredients WHERE id = ?",
+        (item_id,),
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="当季食材不存在")
     return row
 
 
-def _recipe_row_or_404(recipe_id: int) -> Any:
-    with get_connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM recipes WHERE id = ?",
-            (recipe_id,),
-        ).fetchone()
+async def _recipe_row_or_404(
+    db: DatabaseAdapter,
+    recipe_id: int,
+) -> dict[str, Any]:
+    row = await db.fetch_one(
+        "SELECT * FROM recipes WHERE id = ?",
+        (recipe_id,),
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="菜谱不存在")
     return row
 
 
-def _takeout_row_or_404(place_id: int) -> Any:
-    with get_connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM takeout_places WHERE id = ?",
-            (place_id,),
-        ).fetchone()
+async def _takeout_row_or_404(
+    db: DatabaseAdapter,
+    place_id: int,
+) -> dict[str, Any]:
+    row = await db.fetch_one(
+        "SELECT * FROM takeout_places WHERE id = ?",
+        (place_id,),
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="外卖店铺不存在")
     return row
@@ -106,18 +111,18 @@ def _takeout_row_or_404(place_id: int) -> Any:
 
 @router.get("/ingredients", response_model=AdminIngredientListResponse)
 async def list_ingredients(
+    db: DatabaseAdapter = Depends(get_db),
     q: Optional[str] = Query(default=None, max_length=100),
     category: Optional[IngredientCategory] = None,
     month: Optional[int] = Query(default=None, ge=1, le=12),
 ):
     query_text = q.strip().casefold() if q else ""
-    with get_connection() as conn:
-        rows = conn.execute(
-            """
-            SELECT * FROM seasonal_ingredients
-            ORDER BY category ASC, name ASC, id ASC
-            """
-        ).fetchall()
+    rows = await db.fetch_all(
+        """
+        SELECT * FROM seasonal_ingredients
+        ORDER BY category ASC, name ASC, id ASC
+        """
+    )
 
     items = []
     for row in rows:
@@ -138,7 +143,10 @@ async def list_ingredients(
     response_model=AdminIngredientResponse,
     status_code=201,
 )
-async def create_ingredient(payload: AdminIngredientCreate):
+async def create_ingredient(
+    payload: AdminIngredientCreate,
+    db: DatabaseAdapter = Depends(get_db),
+):
     values = (
         payload.name,
         payload.category.value,
@@ -147,20 +155,18 @@ async def create_ingredient(payload: AdminIngredientCreate):
         payload.tip,
     )
     try:
-        with get_connection() as conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO seasonal_ingredients (name, category, months, region, tip)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                values,
-            )
-            item_id = cursor.lastrowid
-            row = conn.execute(
-                "SELECT * FROM seasonal_ingredients WHERE id = ?",
-                (item_id,),
-            ).fetchone()
-    except sqlite3.IntegrityError as exc:
+        result = await db.execute(
+            """
+            INSERT INTO seasonal_ingredients (name, category, months, region, tip)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            values,
+        )
+        row = await db.fetch_one(
+            "SELECT * FROM seasonal_ingredients WHERE id = ?",
+            (result.last_row_id,),
+        )
+    except DatabaseIntegrityError as exc:
         raise HTTPException(status_code=409, detail="该食材名称已存在") from exc
     return _ingredient_response(row)
 
@@ -169,8 +175,9 @@ async def create_ingredient(payload: AdminIngredientCreate):
 async def update_ingredient(
     payload: AdminIngredientUpdate,
     item_id: int = Path(ge=1),
+    db: DatabaseAdapter = Depends(get_db),
 ):
-    current = _ingredient_row_or_404(item_id)
+    current = await _ingredient_row_or_404(db, item_id)
     updates = payload.model_dump(exclude_unset=True)
     merged = dict(current)
     for key, value in updates.items():
@@ -182,53 +189,54 @@ async def update_ingredient(
             merged[key] = value
 
     try:
-        with get_connection() as conn:
-            conn.execute(
-                """
-                UPDATE seasonal_ingredients
-                SET name = ?, category = ?, months = ?, region = ?, tip = ?
-                WHERE id = ?
-                """,
-                (
-                    merged["name"],
-                    merged["category"],
-                    merged["months"],
-                    merged["region"],
-                    merged["tip"],
-                    item_id,
-                ),
-            )
-            row = conn.execute(
-                "SELECT * FROM seasonal_ingredients WHERE id = ?",
-                (item_id,),
-            ).fetchone()
-    except sqlite3.IntegrityError as exc:
+        await db.execute(
+            """
+            UPDATE seasonal_ingredients
+            SET name = ?, category = ?, months = ?, region = ?, tip = ?
+            WHERE id = ?
+            """,
+            (
+                merged["name"],
+                merged["category"],
+                merged["months"],
+                merged["region"],
+                merged["tip"],
+                item_id,
+            ),
+        )
+        row = await db.fetch_one(
+            "SELECT * FROM seasonal_ingredients WHERE id = ?",
+            (item_id,),
+        )
+    except DatabaseIntegrityError as exc:
         raise HTTPException(status_code=409, detail="该食材名称已存在") from exc
     return _ingredient_response(row)
 
 
 @router.delete("/ingredients/{item_id}", response_model=MessageResponse)
-async def delete_ingredient(item_id: int = Path(ge=1)):
-    current = _ingredient_row_or_404(item_id)
-    with get_connection() as conn:
-        conn.execute(
-            "DELETE FROM seasonal_ingredients WHERE id = ?",
-            (item_id,),
-        )
+async def delete_ingredient(
+    item_id: int = Path(ge=1),
+    db: DatabaseAdapter = Depends(get_db),
+):
+    current = await _ingredient_row_or_404(db, item_id)
+    await db.execute(
+        "DELETE FROM seasonal_ingredients WHERE id = ?",
+        (item_id,),
+    )
     return MessageResponse(message=f"已删除食材【{current['name']}】")
 
 
 @router.get("/recipes", response_model=AdminRecipeListResponse)
 async def list_recipes(
+    db: DatabaseAdapter = Depends(get_db),
     q: Optional[str] = Query(default=None, max_length=100),
     meal_type: Optional[MealType] = None,
     max_minutes: Optional[int] = Query(default=None, ge=1, le=1440),
 ):
     query_text = q.strip().casefold() if q else ""
-    with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM recipes ORDER BY title ASC, id ASC"
-        ).fetchall()
+    rows = await db.fetch_all(
+        "SELECT * FROM recipes ORDER BY title ASC, id ASC"
+    )
 
     items = []
     for row in rows:
@@ -246,7 +254,10 @@ async def list_recipes(
 
 
 @router.post("/recipes", response_model=AdminRecipeResponse, status_code=201)
-async def create_recipe(payload: AdminRecipeCreate):
+async def create_recipe(
+    payload: AdminRecipeCreate,
+    db: DatabaseAdapter = Depends(get_db),
+):
     values = (
         payload.title,
         payload.meal_type.value,
@@ -260,23 +271,21 @@ async def create_recipe(payload: AdminRecipeCreate):
         payload.season_tags,
     )
     try:
-        with get_connection() as conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO recipes (
-                    title, meal_type, cook_minutes, servings,
-                    ingredients_json, steps_json, season_tags
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                values,
+        result = await db.execute(
+            """
+            INSERT INTO recipes (
+                title, meal_type, cook_minutes, servings,
+                ingredients_json, steps_json, season_tags
             )
-            recipe_id = cursor.lastrowid
-            row = conn.execute(
-                "SELECT * FROM recipes WHERE id = ?",
-                (recipe_id,),
-            ).fetchone()
-    except sqlite3.IntegrityError as exc:
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            values,
+        )
+        row = await db.fetch_one(
+            "SELECT * FROM recipes WHERE id = ?",
+            (result.last_row_id,),
+        )
+    except DatabaseIntegrityError as exc:
         raise HTTPException(status_code=409, detail="该菜谱名称已存在") from exc
     return _recipe_response(row)
 
@@ -285,8 +294,9 @@ async def create_recipe(payload: AdminRecipeCreate):
 async def update_recipe(
     payload: AdminRecipeCreate,
     recipe_id: int = Path(ge=1),
+    db: DatabaseAdapter = Depends(get_db),
 ):
-    _recipe_row_or_404(recipe_id)
+    await _recipe_row_or_404(db, recipe_id)
     values = (
         payload.title,
         payload.meal_type.value,
@@ -301,45 +311,46 @@ async def update_recipe(
         recipe_id,
     )
     try:
-        with get_connection() as conn:
-            conn.execute(
-                """
-                UPDATE recipes
-                SET title = ?, meal_type = ?, cook_minutes = ?, servings = ?,
-                    ingredients_json = ?, steps_json = ?, season_tags = ?
-                WHERE id = ?
-                """,
-                values,
-            )
-            row = conn.execute(
-                "SELECT * FROM recipes WHERE id = ?",
-                (recipe_id,),
-            ).fetchone()
-    except sqlite3.IntegrityError as exc:
+        await db.execute(
+            """
+            UPDATE recipes
+            SET title = ?, meal_type = ?, cook_minutes = ?, servings = ?,
+                ingredients_json = ?, steps_json = ?, season_tags = ?
+            WHERE id = ?
+            """,
+            values,
+        )
+        row = await db.fetch_one(
+            "SELECT * FROM recipes WHERE id = ?",
+            (recipe_id,),
+        )
+    except DatabaseIntegrityError as exc:
         raise HTTPException(status_code=409, detail="该菜谱名称已存在") from exc
     return _recipe_response(row)
 
 
 @router.delete("/recipes/{recipe_id}", response_model=MessageResponse)
-async def delete_recipe(recipe_id: int = Path(ge=1)):
-    current = _recipe_row_or_404(recipe_id)
-    with get_connection() as conn:
-        conn.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
+async def delete_recipe(
+    recipe_id: int = Path(ge=1),
+    db: DatabaseAdapter = Depends(get_db),
+):
+    current = await _recipe_row_or_404(db, recipe_id)
+    await db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
     return MessageResponse(message=f"已删除菜谱【{current['title']}】")
 
 
 @router.get("/takeout", response_model=AdminTakeoutPlaceListResponse)
 async def list_takeout_places(
+    db: DatabaseAdapter = Depends(get_db),
     q: Optional[str] = Query(default=None, max_length=100),
     price_level: Optional[PriceLevel] = None,
     vibe_tag: Optional[VibeTag] = None,
     is_avoid: Optional[int] = Query(default=None, ge=0, le=1),
 ):
     query_text = q.strip().casefold() if q else ""
-    with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM takeout_places ORDER BY id DESC"
-        ).fetchall()
+    rows = await db.fetch_all(
+        "SELECT * FROM takeout_places ORDER BY id DESC"
+    )
 
     items = []
     for row in rows:
@@ -363,7 +374,10 @@ async def list_takeout_places(
     response_model=AdminTakeoutPlaceResponse,
     status_code=201,
 )
-async def create_takeout_place(payload: AdminTakeoutPlaceCreate):
+async def create_takeout_place(
+    payload: AdminTakeoutPlaceCreate,
+    db: DatabaseAdapter = Depends(get_db),
+):
     values = (
         payload.shop_name,
         payload.signature_dish,
@@ -374,23 +388,21 @@ async def create_takeout_place(payload: AdminTakeoutPlaceCreate):
         payload.last_ordered_at.isoformat() if payload.last_ordered_at else None,
     )
     try:
-        with get_connection() as conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO takeout_places (
-                    shop_name, signature_dish, price_level, vibe_tag,
-                    note, is_avoid, last_ordered_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                values,
+        result = await db.execute(
+            """
+            INSERT INTO takeout_places (
+                shop_name, signature_dish, price_level, vibe_tag,
+                note, is_avoid, last_ordered_at
             )
-            place_id = cursor.lastrowid
-            row = conn.execute(
-                "SELECT * FROM takeout_places WHERE id = ?",
-                (place_id,),
-            ).fetchone()
-    except sqlite3.IntegrityError as exc:
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            values,
+        )
+        row = await db.fetch_one(
+            "SELECT * FROM takeout_places WHERE id = ?",
+            (result.last_row_id,),
+        )
+    except DatabaseIntegrityError as exc:
         raise HTTPException(
             status_code=409,
             detail="相同店铺和必点菜已存在",
@@ -402,8 +414,9 @@ async def create_takeout_place(payload: AdminTakeoutPlaceCreate):
 async def update_takeout_place(
     payload: AdminTakeoutPlaceCreate,
     place_id: int = Path(ge=1),
+    db: DatabaseAdapter = Depends(get_db),
 ):
-    _takeout_row_or_404(place_id)
+    await _takeout_row_or_404(db, place_id)
     values = (
         payload.shop_name,
         payload.signature_dish,
@@ -415,21 +428,20 @@ async def update_takeout_place(
         place_id,
     )
     try:
-        with get_connection() as conn:
-            conn.execute(
-                """
-                UPDATE takeout_places
-                SET shop_name = ?, signature_dish = ?, price_level = ?,
-                    vibe_tag = ?, note = ?, is_avoid = ?, last_ordered_at = ?
-                WHERE id = ?
-                """,
-                values,
-            )
-            row = conn.execute(
-                "SELECT * FROM takeout_places WHERE id = ?",
-                (place_id,),
-            ).fetchone()
-    except sqlite3.IntegrityError as exc:
+        await db.execute(
+            """
+            UPDATE takeout_places
+            SET shop_name = ?, signature_dish = ?, price_level = ?,
+                vibe_tag = ?, note = ?, is_avoid = ?, last_ordered_at = ?
+            WHERE id = ?
+            """,
+            values,
+        )
+        row = await db.fetch_one(
+            "SELECT * FROM takeout_places WHERE id = ?",
+            (place_id,),
+        )
+    except DatabaseIntegrityError as exc:
         raise HTTPException(
             status_code=409,
             detail="相同店铺和必点菜已存在",
@@ -438,8 +450,10 @@ async def update_takeout_place(
 
 
 @router.delete("/takeout/{place_id}", response_model=MessageResponse)
-async def delete_takeout_place(place_id: int = Path(ge=1)):
-    current = _takeout_row_or_404(place_id)
-    with get_connection() as conn:
-        conn.execute("DELETE FROM takeout_places WHERE id = ?", (place_id,))
+async def delete_takeout_place(
+    place_id: int = Path(ge=1),
+    db: DatabaseAdapter = Depends(get_db),
+):
+    current = await _takeout_row_or_404(db, place_id)
+    await db.execute("DELETE FROM takeout_places WHERE id = ?", (place_id,))
     return MessageResponse(message=f"已删除外卖店【{current['shop_name']}】")

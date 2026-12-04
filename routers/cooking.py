@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
-from database import get_connection
+from database import DatabaseAdapter, get_db
 from models import (
     CookingMode,
     CookingRecommendationResponse,
@@ -94,11 +94,13 @@ def _row_to_recipe(
     )
 
 
-def _seasonal_names_for_month(month: int) -> set[str]:
-    with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT name, months FROM seasonal_ingredients ORDER BY id"
-        ).fetchall()
+async def _seasonal_names_for_month(
+    db: DatabaseAdapter,
+    month: int,
+) -> set[str]:
+    rows = await db.fetch_all(
+        "SELECT name, months FROM seasonal_ingredients ORDER BY id"
+    )
 
     names: set[str] = set()
     for row in rows:
@@ -305,17 +307,17 @@ def _mode_summary(mode: CookingMode) -> str:
 
 @router.get("/seasonal", response_model=list[SeasonalIngredientResponse])
 async def get_seasonal_ingredients(
+    db: DatabaseAdapter = Depends(get_db),
     month: Optional[int] = Query(default=None, ge=1, le=12),
 ):
     selected_month = month or date.today().month
-    with get_connection() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, name, category, months, region, tip
-            FROM seasonal_ingredients
-            ORDER BY category, id
-            """
-        ).fetchall()
+    rows = await db.fetch_all(
+        """
+        SELECT id, name, category, months, region, tip
+        FROM seasonal_ingredients
+        ORDER BY category, id
+        """
+    )
 
     results = []
     for row in rows:
@@ -337,6 +339,7 @@ async def get_seasonal_ingredients(
 
 @router.get("/recommend", response_model=CookingRecommendationResponse)
 async def recommend_recipes(
+    db: DatabaseAdapter = Depends(get_db),
     month: Optional[int] = Query(default=None, ge=1, le=12),
     mode: CookingMode = Query(default=CookingMode.balanced),
     max_minutes: Optional[int] = Query(default=None, ge=1, le=360),
@@ -348,10 +351,9 @@ async def recommend_recipes(
     excluded = _parse_ids(exclude_ids)
     ingredient = ingredient.strip() if ingredient else None
 
-    with get_connection() as conn:
-        rows = conn.execute("SELECT * FROM recipes ORDER BY id").fetchall()
+    rows = await db.fetch_all("SELECT * FROM recipes ORDER BY id")
 
-    seasonal_names = _seasonal_names_for_month(selected_month)
+    seasonal_names = await _seasonal_names_for_month(db, selected_month)
     candidates = _build_candidates(rows=rows, ingredient=ingredient)
     for candidate in candidates:
         matches = [
@@ -464,21 +466,23 @@ def _render_merged_amount(state: dict[str, Any]) -> str:
 
 
 @router.post("/shopping-list", response_model=ShoppingListResponse)
-async def create_shopping_list(payload: ShoppingListRequest):
+async def create_shopping_list(
+    payload: ShoppingListRequest,
+    db: DatabaseAdapter = Depends(get_db),
+):
     unique_ids: list[int] = []
     for recipe_id in payload.recipe_ids:
         if recipe_id not in unique_ids:
             unique_ids.append(recipe_id)
 
     rows = []
-    with get_connection() as conn:
-        for recipe_id in unique_ids:
-            row = conn.execute(
-                "SELECT * FROM recipes WHERE id = ?",
-                (recipe_id,),
-            ).fetchone()
-            if row is not None:
-                rows.append(row)
+    for recipe_id in unique_ids:
+        row = await db.fetch_one(
+            "SELECT * FROM recipes WHERE id = ?",
+            (recipe_id,),
+        )
+        if row is not None:
+            rows.append(row)
 
     missing_ids = [
         recipe_id

@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import random
-import sqlite3
 from datetime import date, timedelta
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
-from database import get_connection
+from database import DatabaseAdapter, DatabaseIntegrityError, get_db
 from models import (
     MessageResponse,
     PriceLevel,
@@ -54,12 +53,14 @@ def _row_to_place(row: Any) -> TakeoutPlaceResponse:
     )
 
 
-def _get_place_or_404(place_id: int) -> Any:
-    with get_connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM takeout_places WHERE id = ?",
-            (place_id,),
-        ).fetchone()
+async def _get_place_or_404(
+    db: DatabaseAdapter,
+    place_id: int,
+) -> dict[str, Any]:
+    row = await db.fetch_one(
+        "SELECT * FROM takeout_places WHERE id = ?",
+        (place_id,),
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="外卖店铺不存在")
     return row
@@ -91,6 +92,7 @@ def _recommendation_reason(place: dict[str, Any], cooldown_days: int) -> str:
 
 @router.get("/recommend", response_model=TakeoutRecommendationResponse)
 async def recommend_takeout(
+    db: DatabaseAdapter = Depends(get_db),
     price_level: Optional[PriceLevel] = None,
     vibe_tag: Optional[VibeTag] = None,
     cooldown_days: int = Query(default=5, ge=0, le=365),
@@ -99,10 +101,9 @@ async def recommend_takeout(
     excluded = _parse_ids(exclude_ids)
     cutoff = date.today() - timedelta(days=cooldown_days)
 
-    with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM takeout_places WHERE is_avoid = 0 ORDER BY id"
-        ).fetchall()
+    rows = await db.fetch_all(
+        "SELECT * FROM takeout_places WHERE is_avoid = 0 ORDER BY id"
+    )
 
     candidates = []
     for row in rows:
@@ -156,19 +157,22 @@ async def recommend_takeout(
 
 
 @router.get("/places", response_model=list[TakeoutPlaceResponse])
-async def list_places():
-    with get_connection() as conn:
-        rows = conn.execute(
-            """
-            SELECT * FROM takeout_places
-            ORDER BY is_avoid ASC, last_ordered_at IS NULL DESC, last_ordered_at DESC, id DESC
-            """
-        ).fetchall()
+async def list_places(db: DatabaseAdapter = Depends(get_db)):
+    rows = await db.fetch_all(
+        """
+        SELECT * FROM takeout_places
+        ORDER BY is_avoid ASC, last_ordered_at IS NULL DESC, last_ordered_at DESC, id DESC
+        """
+    )
     return [_row_to_place(row) for row in rows]
 
 
 @router.post("/places", response_model=TakeoutPlaceResponse, status_code=201)
-async def create_place(payload: TakeoutPlaceCreate, response: Response):
+async def create_place(
+    payload: TakeoutPlaceCreate,
+    response: Response,
+    db: DatabaseAdapter = Depends(get_db),
+):
     values = (
         payload.shop_name,
         payload.signature_dish,
@@ -179,23 +183,22 @@ async def create_place(payload: TakeoutPlaceCreate, response: Response):
         payload.last_ordered_at.isoformat() if payload.last_ordered_at else None,
     )
     try:
-        with get_connection() as conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO takeout_places (
-                    shop_name, signature_dish, price_level, vibe_tag,
-                    note, is_avoid, last_ordered_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                values,
+        result = await db.execute(
+            """
+            INSERT INTO takeout_places (
+                shop_name, signature_dish, price_level, vibe_tag,
+                note, is_avoid, last_ordered_at
             )
-            place_id = cursor.lastrowid
-            row = conn.execute(
-                "SELECT * FROM takeout_places WHERE id = ?",
-                (place_id,),
-            ).fetchone()
-    except sqlite3.IntegrityError as exc:
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            values,
+        )
+        place_id = result.last_row_id
+        row = await db.fetch_one(
+            "SELECT * FROM takeout_places WHERE id = ?",
+            (place_id,),
+        )
+    except DatabaseIntegrityError as exc:
         raise HTTPException(
             status_code=409,
             detail="同一店铺和必点菜已经存在，无需重复添加",
@@ -206,19 +209,21 @@ async def create_place(payload: TakeoutPlaceCreate, response: Response):
 
 
 @router.patch("/places/{place_id}/ordered", response_model=TakeoutOrderedResponse)
-async def mark_place_ordered(place_id: int):
+async def mark_place_ordered(
+    place_id: int,
+    db: DatabaseAdapter = Depends(get_db),
+):
     today = date.today().isoformat()
-    with get_connection() as conn:
-        cursor = conn.execute(
-            "UPDATE takeout_places SET last_ordered_at = ? WHERE id = ?",
-            (today, place_id),
-        )
-        if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="外卖店铺不存在")
-        row = conn.execute(
-            "SELECT * FROM takeout_places WHERE id = ?",
-            (place_id,),
-        ).fetchone()
+    result = await db.execute(
+        "UPDATE takeout_places SET last_ordered_at = ? WHERE id = ?",
+        (today, place_id),
+    )
+    if result.rows_affected == 0:
+        raise HTTPException(status_code=404, detail="外卖店铺不存在")
+    row = await db.fetch_one(
+        "SELECT * FROM takeout_places WHERE id = ?",
+        (place_id,),
+    )
 
     return TakeoutOrderedResponse(
         message="已记入今日已吃，冷却期从今天开始计算。",
@@ -227,8 +232,12 @@ async def mark_place_ordered(place_id: int):
 
 
 @router.patch("/places/{place_id}", response_model=TakeoutPlaceResponse)
-async def update_place(place_id: int, payload: TakeoutPlaceUpdate):
-    current = _get_place_or_404(place_id)
+async def update_place(
+    place_id: int,
+    payload: TakeoutPlaceUpdate,
+    db: DatabaseAdapter = Depends(get_db),
+):
+    current = await _get_place_or_404(db, place_id)
     updates = payload.model_dump(exclude_unset=True)
     merged = dict(current)
     for key, value in updates.items():
@@ -242,30 +251,29 @@ async def update_place(place_id: int, payload: TakeoutPlaceUpdate):
             merged[key] = value
 
     try:
-        with get_connection() as conn:
-            conn.execute(
-                """
-                UPDATE takeout_places
-                SET shop_name = ?, signature_dish = ?, price_level = ?,
-                    vibe_tag = ?, note = ?, is_avoid = ?, last_ordered_at = ?
-                WHERE id = ?
-                """,
-                (
-                    merged["shop_name"],
-                    merged["signature_dish"],
-                    merged["price_level"],
-                    merged["vibe_tag"],
-                    merged["note"],
-                    merged["is_avoid"],
-                    merged["last_ordered_at"],
-                    place_id,
-                ),
-            )
-            row = conn.execute(
-                "SELECT * FROM takeout_places WHERE id = ?",
-                (place_id,),
-            ).fetchone()
-    except sqlite3.IntegrityError as exc:
+        await db.execute(
+            """
+            UPDATE takeout_places
+            SET shop_name = ?, signature_dish = ?, price_level = ?,
+                vibe_tag = ?, note = ?, is_avoid = ?, last_ordered_at = ?
+            WHERE id = ?
+            """,
+            (
+                merged["shop_name"],
+                merged["signature_dish"],
+                merged["price_level"],
+                merged["vibe_tag"],
+                merged["note"],
+                merged["is_avoid"],
+                merged["last_ordered_at"],
+                place_id,
+            ),
+        )
+        row = await db.fetch_one(
+            "SELECT * FROM takeout_places WHERE id = ?",
+            (place_id,),
+        )
+    except DatabaseIntegrityError as exc:
         raise HTTPException(
             status_code=409,
             detail="修改后的店铺名和必点菜与已有记录重复",
@@ -274,12 +282,14 @@ async def update_place(place_id: int, payload: TakeoutPlaceUpdate):
 
 
 @router.delete("/places/{place_id}", response_model=MessageResponse)
-async def delete_place(place_id: int):
-    with get_connection() as conn:
-        cursor = conn.execute(
-            "DELETE FROM takeout_places WHERE id = ?",
-            (place_id,),
-        )
-        if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="外卖店铺不存在")
+async def delete_place(
+    place_id: int,
+    db: DatabaseAdapter = Depends(get_db),
+):
+    result = await db.execute(
+        "DELETE FROM takeout_places WHERE id = ?",
+        (place_id,),
+    )
+    if result.rows_affected == 0:
+        raise HTTPException(status_code=404, detail="外卖店铺不存在")
     return MessageResponse(message="店铺已从你的外卖库中删除。")

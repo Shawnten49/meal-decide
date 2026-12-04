@@ -1,0 +1,22 @@
+[project]
+name = "meal-api"
+version = "1.0.0"
+description = "FastAPI meal decision API for Cloudflare Python Workers"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115.6,<0.116",
+    "pydantic>=2.10.4,<3",
+]
+
+[dependency-groups]
+dev = [
+    "jinja2>=3.1.5,<4",
+    "uvicorn[standard]>=0.34.0,<0.35",
+    "aiosqlite>=0.20.0,<0.21",
+    "workers-py",
+    "workers-runtime-sdk",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]

@@ -1,5 +1,9 @@
 .DS_Store
 .venv/
+.venv
+.venv-workers/
+.venv-workers
+python_modules/
 __pycache__/
 *.py[cod]
 
@@ -17,3 +21,4 @@ dump.sql
 .meal_decide.log
 
 .wrangler/
+pylock.toml

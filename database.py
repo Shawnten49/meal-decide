@@ -2,16 +2,21 @@ from __future__ import annotations
 
 import json
 import os
-import sqlite3
+import sys
+from abc import ABC, abstractmethod
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Annotated, Any, Iterator, Mapping, Sequence
+
+from fastapi import Depends, Request
 
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("MEAL_DECIDE_DB", BASE_DIR / "meal_decide.db"))
 SEED_DATA_PATH = BASE_DIR / "seed_data.json"
+SCHEMA_PATH = BASE_DIR / "schema.sql"
 
 SEASONAL_CATEGORIES = {"蔬菜", "肉禽", "水产", "菌菇", "干果/食材"}
 MEAL_TYPES = {"荤菜", "素菜", "汤羹", "主食"}
@@ -19,52 +24,183 @@ PRICE_LEVELS = {"20元内", "20-35元", "35元以上"}
 VIBE_TAGS = {"快手解馋", "轻食减脂", "重口下饭", "踩雷避坑", "暖心暖胃", "清淡舒服"}
 
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS seasonal_ingredients (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    category TEXT NOT NULL,
-    months TEXT NOT NULL,
-    region TEXT NOT NULL DEFAULT '通用',
-    tip TEXT NOT NULL DEFAULT ''
-);
+def is_cloudflare_runtime() -> bool:
+    return sys.platform == "emscripten" or "pyodide" in sys.modules
 
-CREATE TABLE IF NOT EXISTS recipes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    meal_type TEXT NOT NULL,
-    cook_minutes INTEGER NOT NULL,
-    servings INTEGER NOT NULL DEFAULT 2,
-    ingredients_json TEXT NOT NULL,
-    steps_json TEXT NOT NULL,
-    season_tags TEXT NOT NULL DEFAULT ''
-);
 
-CREATE TABLE IF NOT EXISTS takeout_places (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    shop_name TEXT NOT NULL,
-    signature_dish TEXT NOT NULL,
-    price_level TEXT NOT NULL,
-    vibe_tag TEXT NOT NULL,
-    note TEXT NOT NULL DEFAULT '',
-    is_avoid INTEGER NOT NULL DEFAULT 0 CHECK (is_avoid IN (0, 1)),
-    last_ordered_at TEXT
-);
+@dataclass(frozen=True)
+class ExecuteResult:
+    last_row_id: int | None
+    rows_affected: int
 
-CREATE INDEX IF NOT EXISTS idx_seasonal_ingredients_category
-    ON seasonal_ingredients(category);
-CREATE INDEX IF NOT EXISTS idx_recipes_cook_minutes
-    ON recipes(cook_minutes);
-CREATE INDEX IF NOT EXISTS idx_takeout_places_is_avoid
-    ON takeout_places(is_avoid);
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_seasonal_ingredients_name
-    ON seasonal_ingredients(name);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_recipes_title
-    ON recipes(title);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_takeout_places_shop_signature
-    ON takeout_places(shop_name, signature_dish);
-"""
+class DatabaseIntegrityError(RuntimeError):
+    """Backend-independent uniqueness or constraint violation."""
+
+
+def _translate_integrity_error(exception: Exception) -> None:
+    error_name = type(exception).__name__.casefold()
+    message = str(exception).casefold()
+    if (
+        "integrityerror" in error_name
+        or "unique constraint" in message
+        or "constraint failed" in message
+    ):
+        raise DatabaseIntegrityError(str(exception)) from exception
+
+
+class DatabaseAdapter(ABC):
+    @abstractmethod
+    async def fetch_all(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> list[dict[str, Any]]:
+        """Execute a query and return all rows as standard dictionaries."""
+
+    @abstractmethod
+    async def fetch_one(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> dict[str, Any] | None:
+        """Execute a query and return the first row, if present."""
+
+    @abstractmethod
+    async def execute(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> ExecuteResult:
+        """Execute a write statement and return insert/update metadata."""
+
+
+class LocalSQLiteAdapter(DatabaseAdapter):
+    def __init__(self, db_path: Path | str = DB_PATH):
+        self.db_path = os.fspath(db_path)
+
+    async def fetch_all(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> list[dict[str, Any]]:
+        import aiosqlite
+
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+
+        async with aiosqlite.connect(self.db_path, timeout=10) as conn:
+            conn.row_factory = aiosqlite.Row
+            await conn.execute("PRAGMA foreign_keys = ON;")
+            cursor = await conn.execute(query, tuple(params))
+            rows = await cursor.fetchall()
+            await cursor.close()
+            return [dict(row) for row in rows]
+
+    async def fetch_one(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> dict[str, Any] | None:
+        import aiosqlite
+
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+
+        async with aiosqlite.connect(self.db_path, timeout=10) as conn:
+            conn.row_factory = aiosqlite.Row
+            await conn.execute("PRAGMA foreign_keys = ON;")
+            cursor = await conn.execute(query, tuple(params))
+            row = await cursor.fetchone()
+            await cursor.close()
+            return dict(row) if row is not None else None
+
+    async def execute(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> ExecuteResult:
+        import aiosqlite
+
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+
+        try:
+            async with aiosqlite.connect(self.db_path, timeout=10) as conn:
+                await conn.execute("PRAGMA foreign_keys = ON;")
+                cursor = await conn.execute(query, tuple(params))
+                await conn.commit()
+                result = ExecuteResult(
+                    last_row_id=cursor.lastrowid,
+                    rows_affected=max(cursor.rowcount, 0),
+                )
+                await cursor.close()
+                return result
+        except Exception as exception:
+            _translate_integrity_error(exception)
+            raise
+
+
+class CloudflareD1Adapter(DatabaseAdapter):
+    def __init__(self, binding: Any):
+        if binding is None:
+            raise ValueError("Cloudflare D1 binding cannot be None")
+        self.binding = binding
+
+    @staticmethod
+    def _to_python(value: Any) -> Any:
+        converter = getattr(value, "to_py", None)
+        return converter() if callable(converter) else value
+
+    def _statement(self, query: str, params: Sequence[Any]) -> Any:
+        statement = self.binding.prepare(query)
+        if params:
+            statement = statement.bind(*tuple(params))
+        return statement
+
+    async def fetch_all(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> list[dict[str, Any]]:
+        result = self._to_python(await self._statement(query, params).all())
+        if isinstance(result, Mapping):
+            rows = result.get("results", [])
+        else:
+            rows = result
+        return [
+            dict(self._to_python(row))
+            for row in (rows or [])
+        ]
+
+    async def fetch_one(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> dict[str, Any] | None:
+        rows = await self.fetch_all(query, params)
+        return rows[0] if rows else None
+
+    async def execute(
+        self,
+        query: str,
+        params: Sequence[Any] = (),
+    ) -> ExecuteResult:
+        try:
+            result = self._to_python(await self._statement(query, params).run())
+        except Exception as exception:
+            _translate_integrity_error(exception)
+            raise
+        metadata = result.get("meta", result) if isinstance(result, Mapping) else {}
+        last_row_id = metadata.get("last_row_id", metadata.get("lastRowId"))
+        rows_affected = metadata.get(
+            "changes",
+            metadata.get("rows_written", 0),
+        )
+        return ExecuteResult(
+            last_row_id=int(last_row_id) if last_row_id is not None else None,
+            rows_affected=int(rows_affected or 0),
+        )
 
 
 def _require_text(item: dict[str, Any], field: str, table: str, index: int) -> str:
@@ -216,8 +352,12 @@ def load_seed_data(json_path: Path = SEED_DATA_PATH) -> dict[str, list[dict[str,
     return validate_seed_data(payload)
 
 
-def create_tables(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA_SQL)
+def load_schema_sql() -> str:
+    return SCHEMA_PATH.read_text(encoding="utf-8")
+
+
+def create_tables(conn: Any) -> None:
+    conn.executescript(load_schema_sql())
 
 
 def _build_seed_rows(
@@ -272,7 +412,7 @@ def _build_seed_rows(
 
 
 def seed_database(
-    conn: sqlite3.Connection,
+    conn: Any,
     payload: dict[str, list[dict[str, Any]]] | None = None,
     today: date | None = None,
 ) -> dict[str, int]:
@@ -323,7 +463,9 @@ def seed_database(
 
 
 @contextmanager
-def get_db(db_path: Path | str = DB_PATH) -> Iterator[sqlite3.Connection]:
+def get_db_connection(db_path: Path | str = DB_PATH) -> Iterator[Any]:
+    import sqlite3
+
     raw_path = os.fspath(db_path)
     if raw_path != ":memory:":
         Path(raw_path).parent.mkdir(parents=True, exist_ok=True)
@@ -342,9 +484,34 @@ def get_db(db_path: Path | str = DB_PATH) -> Iterator[sqlite3.Connection]:
 
 
 @contextmanager
-def get_connection() -> Iterator[sqlite3.Connection]:
-    with get_db(DB_PATH) as conn:
+def get_connection() -> Iterator[Any]:
+    with get_db_connection(DB_PATH) as conn:
         yield conn
+
+
+def _get_d1_binding(env: Any) -> Any:
+    if env is None:
+        return None
+
+    binding = getattr(env, "DB", None)
+    if binding is not None:
+        return binding
+
+    try:
+        return env["DB"]
+    except (KeyError, TypeError, AttributeError):
+        return None
+
+
+async def get_db(request: Request) -> DatabaseAdapter:
+    env = request.scope.get("env")
+    d1_binding = _get_d1_binding(env)
+    if d1_binding is not None:
+        return CloudflareD1Adapter(d1_binding)
+    return LocalSQLiteAdapter(DB_PATH)
+
+
+DatabaseDep = Annotated[DatabaseAdapter, Depends(get_db)]
 
 
 def init_db() -> None:

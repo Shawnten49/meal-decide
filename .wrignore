@@ -1,0 +1,46 @@
+# Wrangler 4.171 does not read this file directly. Effective upload exclusions
+# are enforced by wrangler.toml and by keeping virtual environments outside
+# the module root via symlinks. This file remains the canonical cleanup list
+# for deployment tooling.
+
+# Local environments and caches
+.git/
+.venv/
+.venv-workers/
+node_modules/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Wrangler and generated dependency artifacts
+.wrangler/
+pylock.toml
+
+# Local databases and data dumps
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+dump.sql
+seed_data.json
+
+# Local runtime state and logs
+*.log
+*.pid
+*.port
+.DS_Store
+
+# Local-only UI and development files
+templates/
+static/
+import_seed.py
+test_*.py
+tests/
+DEPLOY_CLOUDFLARE.md
