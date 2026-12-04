@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6efe2">
+    <meta name="description" content="今天吃啥配置管理：维护当季食材、菜谱和外卖店。">
+    <title>配置管理 · 今天吃啥</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --ink: #252820;
+            --leaf: #4f6b4d;
+            --leaf-dark: #314a34;
+            --line: #e9e2d5;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            color: var(--ink);
+            background:
+                radial-gradient(circle at 7% 4%, rgba(237, 198, 108, .28), transparent 24rem),
+                radial-gradient(circle at 95% 18%, rgba(116, 145, 111, .18), transparent 24rem),
+                #f6efe2;
+            font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        }
+
+        button, input, select, textarea { font: inherit; }
+
+        button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 3px solid rgba(79, 107, 77, .24);
+            outline-offset: 2px;
+        }
+
+        .paper-card {
+            border: 1px solid rgba(233, 226, 213, .95);
+            background: rgba(255, 253, 248, .92);
+            box-shadow: 0 16px 45px rgba(68, 62, 47, .07);
+            backdrop-filter: blur(10px);
+        }
+
+        .soft-input {
+            width: 100%;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #fffdf9;
+            color: var(--ink);
+            padding: .7rem .85rem;
+            transition: border-color .2s ease, box-shadow .2s ease;
+        }
+
+        .soft-input:focus {
+            border-color: #93a48c;
+            box-shadow: 0 0 0 3px rgba(79, 107, 77, .1);
+            outline: none;
+        }
+
+        .primary-button {
+            color: #fff;
+            background: var(--leaf-dark);
+            box-shadow: 0 8px 18px rgba(49, 74, 52, .18);
+            transition: transform .2s ease, background .2s ease;
+        }
+
+        .primary-button:hover {
+            background: #263d29;
+            transform: translateY(-1px);
+        }
+
+        .ghost-button {
+            color: #4f564a;
+            border: 1px solid var(--line);
+            background: rgba(255, 253, 248, .82);
+            transition: background .2s ease, border-color .2s ease;
+        }
+
+        .ghost-button:hover {
+            border-color: #d4cabb;
+            background: #fff;
+        }
+
+        .back-button {
+            color: #445340;
+            border: 1px solid rgba(207, 218, 202, .95);
+            background: rgba(255, 253, 248, .78);
+            box-shadow: 0 6px 18px rgba(55, 63, 49, .06);
+            transition: transform .18s ease, background .18s ease;
+        }
+
+        .back-button:hover {
+            background: #fffdf8;
+            transform: translateX(-2px);
+        }
+
+        .admin-tab {
+            color: #74786d;
+            border: 1px solid transparent;
+            transition: color .2s ease, background .2s ease, border-color .2s ease;
+        }
+
+        .admin-tab[aria-selected="true"] {
+            color: var(--leaf-dark);
+            border-color: #dce4d7;
+            background: #fffdf8;
+            box-shadow: 0 3px 12px rgba(60, 63, 47, .08);
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            border-radius: 999px;
+            padding: .27rem .62rem;
+            font-size: .73rem;
+            line-height: 1;
+            font-weight: 600;
+        }
+
+        .tag-leaf { color: #3c593c; background: #e8efe4; }
+        .tag-warm { color: #7f4835; background: #f7e7da; }
+        .tag-neutral { color: #66695f; background: #f1eee7; }
+        .tag-danger { color: #963d32; background: #fae1dc; }
+
+        .month-option input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .month-option span {
+            display: grid;
+            min-height: 2.5rem;
+            place-items: center;
+            border: 1px solid #e3ddd1;
+            border-radius: .75rem;
+            background: #fffdf8;
+            color: #74786d;
+            font-size: .75rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .month-option input:checked + span {
+            color: #fff;
+            border-color: var(--leaf);
+            background: var(--leaf);
+        }
+
+        dialog {
+            border: 0;
+            max-height: calc(100vh - 2rem);
+            padding: 0;
+            background: transparent;
+        }
+
+        dialog::backdrop {
+            background: rgba(32, 34, 28, .42);
+            backdrop-filter: blur(4px);
+        }
+
+        .toast {
+            animation: toast-in .24s ease both;
+        }
+
+        @keyframes toast-in {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .01ms !important;
+                transition-duration: .01ms !important;
+            }
+        }
+    </style>
+</head>
+<body data-current-month="{{ current_month }}">
+    <main class="px-4 pb-16 pt-5 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-6xl">
+            <div class="flex items-center justify-between gap-3">
+                <a class="back-button inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-extrabold" href="/">
+                    <span aria-hidden="true">←</span>
+                    返回首页
+                </a>
+                <span class="rounded-full border border-white/70 bg-white/55 px-3 py-2 text-xs font-semibold text-[#62685b] shadow-sm">
+                    {{ current_year }} · {{ current_month }} 月
+                </span>
+            </div>
+
+            <header class="mt-8">
+                <p class="text-xs font-extrabold uppercase tracking-[.18em] text-[#9b7456]">Configuration center</p>
+                <h1 class="mt-2 font-serif text-4xl font-black tracking-tight text-[#293328] sm:text-5xl">配置管理</h1>
+                <p class="mt-3 max-w-2xl text-sm leading-7 text-[#74786d] sm:text-base">维护当季食材、家常菜谱和外卖店数据。所有修改都会直接写入 SQLite，返回首页后立即生效。</p>
+            </header>
+
+            <section class="paper-card mt-7 rounded-[1.75rem] p-4 sm:p-6">
+                <div class="flex gap-1.5 overflow-x-auto rounded-2xl border border-[#e8e1d5] bg-[#f2eee5] p-1.5" role="tablist" aria-label="配置数据类型">
+                    <button id="admin-tab-ingredients" class="admin-tab flex-1 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-extrabold" type="button" role="tab" aria-selected="true" aria-controls="admin-pane-ingredients" data-admin-type="ingredients">🥬 食材管理</button>
+                    <button id="admin-tab-recipes" class="admin-tab flex-1 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-extrabold" type="button" role="tab" aria-selected="false" aria-controls="admin-pane-recipes" data-admin-type="recipes">🍳 菜谱管理</button>
+                    <button id="admin-tab-takeout" class="admin-tab flex-1 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-extrabold" type="button" role="tab" aria-selected="false" aria-controls="admin-pane-takeout" data-admin-type="takeout">🛵 外卖管理</button>
+                </div>
+
+                <section id="admin-pane-ingredients" class="mt-5" role="tabpanel" aria-labelledby="admin-tab-ingredients">
+                    <form id="admin-ingredients-filter" class="grid gap-3 rounded-2xl border border-[#ece5d9] bg-[#faf7f0] p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">搜索名称 / 贴士</span>
+                            <input id="admin-ingredients-q" class="soft-input" type="search" maxlength="100" placeholder="例如：萝卜">
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">品类</span>
+                            <select id="admin-ingredients-category" class="soft-input">
+                                <option value="">全部品类</option>
+                                <option value="蔬菜">蔬菜</option>
+                                <option value="肉禽">肉禽</option>
+                                <option value="水产">水产</option>
+                                <option value="菌菇">菌菇</option>
+                                <option value="干果/食材">干果/食材</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">适用月份</span>
+                            <select id="admin-ingredients-month" class="soft-input">
+                                <option value="">全部月份</option>
+                            </select>
+                        </label>
+                        <div class="flex items-end gap-2">
+                            <button class="primary-button rounded-xl px-4 py-2.5 text-sm font-extrabold" type="submit">筛选</button>
+                            <button class="ghost-button rounded-xl px-3 py-2.5 text-sm font-bold" type="button" data-admin-reset="ingredients">重置</button>
+                        </div>
+                    </form>
+                    <div class="mt-4 flex items-center justify-between gap-3">
+                        <p id="admin-ingredients-count" class="text-xs font-bold text-[#777b70]">正在加载</p>
+                        <button class="primary-button rounded-xl px-4 py-2.5 text-sm font-extrabold" type="button" data-admin-add="ingredients">+ 新增食材</button>
+                    </div>
+                    <div id="admin-ingredients-list" class="mt-3 grid gap-3 md:grid-cols-2"></div>
+                </section>
+
+                <section id="admin-pane-recipes" class="mt-5 hidden" role="tabpanel" aria-labelledby="admin-tab-recipes">
+                    <form id="admin-recipes-filter" class="grid gap-3 rounded-2xl border border-[#ece5d9] bg-[#faf7f0] p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">搜索菜名 / 食材 / 标签</span>
+                            <input id="admin-recipes-q" class="soft-input" type="search" maxlength="100" placeholder="例如：番茄">
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">分类</span>
+                            <select id="admin-recipes-meal-type" class="soft-input">
+                                <option value="">全部分类</option>
+                                <option value="素菜">素菜</option>
+                                <option value="荤菜">荤菜</option>
+                                <option value="汤羹">汤羹</option>
+                                <option value="主食">主食</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">最多耗时</span>
+                            <select id="admin-recipes-max-minutes" class="soft-input">
+                                <option value="">不限时间</option>
+                                <option value="15">15 分钟</option>
+                                <option value="30">30 分钟</option>
+                                <option value="60">60 分钟</option>
+                            </select>
+                        </label>
+                        <div class="flex items-end gap-2">
+                            <button class="primary-button rounded-xl px-4 py-2.5 text-sm font-extrabold" type="submit">筛选</button>
+                            <button class="ghost-button rounded-xl px-3 py-2.5 text-sm font-bold" type="button" data-admin-reset="recipes">重置</button>
+                        </div>
+                    </form>
+                    <div class="mt-4 flex items-center justify-between gap-3">
+                        <p id="admin-recipes-count" class="text-xs font-bold text-[#777b70]">正在加载</p>
+                        <button class="primary-button rounded-xl px-4 py-2.5 text-sm font-extrabold" type="button" data-admin-add="recipes">+ 新增菜谱</button>
+                    </div>
+                    <div id="admin-recipes-list" class="mt-3 grid gap-3 md:grid-cols-2"></div>
+                </section>
+
+                <section id="admin-pane-takeout" class="mt-5 hidden" role="tabpanel" aria-labelledby="admin-tab-takeout">
+                    <form id="admin-takeout-filter" class="grid gap-3 rounded-2xl border border-[#ece5d9] bg-[#faf7f0] p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,.8fr)_auto]">
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">搜索店名 / 招牌菜 / 备注</span>
+                            <input id="admin-takeout-q" class="soft-input" type="search" maxlength="100" placeholder="例如：米线">
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">预算</span>
+                            <select id="admin-takeout-price" class="soft-input">
+                                <option value="">全部预算</option>
+                                <option value="20元内">20 元内</option>
+                                <option value="20-35元">20-35 元</option>
+                                <option value="35元以上">35 元以上</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">口味</span>
+                            <select id="admin-takeout-vibe" class="soft-input">
+                                <option value="">全部口味</option>
+                                <option value="快手解馋">快手解馋</option>
+                                <option value="轻食减脂">轻食减脂</option>
+                                <option value="重口下饭">重口下饭</option>
+                                <option value="暖心暖胃">暖心暖胃</option>
+                                <option value="清淡舒服">清淡舒服</option>
+                                <option value="踩雷避坑">踩雷避坑</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-[11px] font-bold text-[#73796d]">状态</span>
+                            <select id="admin-takeout-avoid" class="soft-input">
+                                <option value="">全部状态</option>
+                                <option value="0">常点</option>
+                                <option value="1">踩雷</option>
+                            </select>
+                        </label>
+                        <div class="flex items-end gap-2">
+                            <button class="primary-button rounded-xl px-4 py-2.5 text-sm font-extrabold" type="submit">筛选</button>
+                            <button class="ghost-button rounded-xl px-3 py-2.5 text-sm font-bold" type="button" data-admin-reset="takeout">重置</button>
+                        </div>
+                    </form>
+                    <div class="mt-4 flex items-center justify-between gap-3">
+                        <p id="admin-takeout-count" class="text-xs font-bold text-[#777b70]">正在加载</p>
+                        <button class="primary-button rounded-xl px-4 py-2.5 text-sm font-extrabold" type="button" data-admin-add="takeout">+ 新增外卖店</button>
+                    </div>
+                    <div id="admin-takeout-list" class="mt-3 grid gap-3 md:grid-cols-2"></div>
+                </section>
+            </section>
+        </div>
+    </main>
+
+    <dialog id="admin-form-dialog" class="w-[calc(100%-1.5rem)] max-w-3xl overflow-hidden rounded-[1.75rem]">
+        <div class="max-h-[calc(100vh-2rem)] overflow-y-auto bg-[#fffdf8]">
+            <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#eee7db] bg-[#fffdf8]/95 px-5 py-4 backdrop-blur">
+                <div>
+                    <p class="text-xs font-extrabold uppercase tracking-[.16em] text-[#9a7456]">Configuration editor</p>
+                    <h2 id="admin-form-title" class="mt-1 font-serif text-2xl font-black text-[#30392c]">新增配置</h2>
+                </div>
+                <button id="admin-form-close" class="grid h-9 w-9 place-items-center rounded-full bg-[#f1ede4] text-xl text-[#686a60]" type="button" aria-label="关闭编辑窗口">×</button>
+            </div>
+            <form id="admin-form" class="px-5 py-5">
+                <input id="admin-form-item-id" type="hidden">
+                <div id="admin-fields-ingredients" class="space-y-4">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">食材名称</span>
+                            <input id="admin-ingredient-name" class="soft-input" type="text" maxlength="80" placeholder="例如：冬笋">
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">品类</span>
+                            <select id="admin-ingredient-category" class="soft-input">
+                                <option value="蔬菜">蔬菜</option>
+                                <option value="肉禽">肉禽</option>
+                                <option value="水产">水产</option>
+                                <option value="菌菇">菌菇</option>
+                                <option value="干果/食材">干果/食材</option>
+                            </select>
+                        </label>
+                    </div>
+                    <fieldset>
+                        <legend class="mb-2 text-xs font-bold text-[#62695e]">适用月份</legend>
+                        <div id="admin-month-options" class="grid grid-cols-4 gap-2 sm:grid-cols-6"></div>
+                    </fieldset>
+                    <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">地区标签</span>
+                            <input id="admin-ingredient-region" class="soft-input" type="text" maxlength="80" placeholder="通用">
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">挑选小贴士</span>
+                            <textarea id="admin-ingredient-tip" class="soft-input min-h-[46px] resize-y" maxlength="500" rows="2"></textarea>
+                        </label>
+                    </div>
+                </div>
+                <div id="admin-fields-recipes" class="hidden space-y-5">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="sm:col-span-2">
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">菜谱名称</span>
+                            <input id="admin-recipe-title" class="soft-input" type="text" maxlength="100">
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">分类</span>
+                            <select id="admin-recipe-meal-type" class="soft-input">
+                                <option value="素菜">素菜</option>
+                                <option value="荤菜">荤菜</option>
+                                <option value="汤羹">汤羹</option>
+                                <option value="主食">主食</option>
+                            </select>
+                        </label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label>
+                                <span class="mb-1 block text-xs font-bold text-[#62695e]">耗时（分钟）</span>
+                                <input id="admin-recipe-minutes" class="soft-input" type="number" min="1" max="1440" value="20">
+                            </label>
+                            <label>
+                                <span class="mb-1 block text-xs font-bold text-[#62695e]">份数</span>
+                                <input id="admin-recipe-servings" class="soft-input" type="number" min="1" max="100" value="2">
+                            </label>
+                        </div>
+                        <label class="sm:col-span-2">
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">季节 / 场景标签</span>
+                            <input id="admin-recipe-tags" class="soft-input" type="text" maxlength="200">
+                        </label>
+                    </div>
+                    <fieldset class="rounded-2xl border border-[#ece5d9] bg-[#faf7f0] p-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <legend class="text-sm font-extrabold text-[#465142]">食材清单</legend>
+                            <button id="admin-add-ingredient-row" class="ghost-button rounded-lg px-3 py-1.5 text-xs font-bold" type="button">+ 添加食材</button>
+                        </div>
+                        <div id="admin-recipe-ingredients" class="mt-3 space-y-2"></div>
+                    </fieldset>
+                    <fieldset class="rounded-2xl border border-[#ece5d9] bg-[#faf7f0] p-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <legend class="text-sm font-extrabold text-[#465142]">做法步骤</legend>
+                            <button id="admin-add-step-row" class="ghost-button rounded-lg px-3 py-1.5 text-xs font-bold" type="button">+ 添加步骤</button>
+                        </div>
+                        <div id="admin-recipe-steps" class="mt-3 space-y-2"></div>
+                    </fieldset>
+                </div>
+                <div id="admin-fields-takeout" class="space-y-4">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">店铺名称</span>
+                            <input id="admin-takeout-shop-name" class="soft-input" type="text" maxlength="80">
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">必点菜 / 招牌菜</span>
+                            <input id="admin-takeout-signature" class="soft-input" type="text" maxlength="80">
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">预算档位</span>
+                            <select id="admin-takeout-price-field" class="soft-input">
+                                <option value="20元内">20 元内</option>
+                                <option value="20-35元">20-35 元</option>
+                                <option value="35元以上">35 元以上</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">口味标签</span>
+                            <select id="admin-takeout-vibe-field" class="soft-input">
+                                <option value="快手解馋">快手解馋</option>
+                                <option value="轻食减脂">轻食减脂</option>
+                                <option value="重口下饭">重口下饭</option>
+                                <option value="暖心暖胃">暖心暖胃</option>
+                                <option value="清淡舒服">清淡舒服</option>
+                                <option value="踩雷避坑">踩雷避坑</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">店铺状态</span>
+                            <select id="admin-takeout-avoid-field" class="soft-input">
+                                <option value="0">常点</option>
+                                <option value="1">踩雷拉黑</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="mb-1 block text-xs font-bold text-[#62695e]">上次下单日期</span>
+                            <input id="admin-takeout-last-ordered" class="soft-input" type="date">
+                        </label>
+                    </div>
+                    <label>
+                        <span class="mb-1 block text-xs font-bold text-[#62695e]">备注 / 避雷说明</span>
+                        <textarea id="admin-takeout-note" class="soft-input min-h-[82px] resize-y" maxlength="300" rows="3"></textarea>
+                    </label>
+                </div>
+                <div class="mt-6 flex justify-end gap-2 border-t border-[#eee7db] pt-4">
+                    <button id="admin-form-cancel" class="ghost-button rounded-xl px-4 py-2.5 text-sm font-bold" type="button">取消</button>
+                    <button id="admin-form-submit" class="primary-button rounded-xl px-5 py-2.5 text-sm font-extrabold" type="submit">保存</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <div id="toast-region" class="pointer-events-none fixed bottom-5 left-1/2 z-[70] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 flex-col items-center gap-2" aria-live="polite"></div>
+    <script src="/static/admin.js?v=20261128-1" defer></script>
+</body>
+</html>

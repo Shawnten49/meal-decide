@@ -1,0 +1,483 @@
+{
+  "seasonal_ingredients": [
+    {
+      "name": "春笋",
+      "category": "蔬菜",
+      "months": [3, 4, 5],
+      "region": "南方/通用",
+      "tip": "选外壳鲜嫩、节距紧凑、底部切面洁白的更脆嫩。"
+    },
+    {
+      "name": "荠菜",
+      "category": "蔬菜",
+      "months": [2, 3, 4],
+      "region": "通用",
+      "tip": "叶片紧凑、根部带淡粉色、无黄叶的香气最足。"
+    },
+    {
+      "name": "小龙虾",
+      "category": "水产",
+      "months": [5, 6, 7, 8],
+      "region": "通用",
+      "tip": "选外壳鲜亮有光泽、捏起来紧实、活动有力的。"
+    },
+    {
+      "name": "空心菜",
+      "category": "蔬菜",
+      "months": [6, 7, 8, 9],
+      "region": "南方/通用",
+      "tip": "茎秆中空脆嫩、叶片翠绿无斑点的适合快炒。"
+    },
+    {
+      "name": "番茄",
+      "category": "蔬菜",
+      "months": [5, 6, 7, 8],
+      "region": "通用",
+      "tip": "果蒂周围微红、手感微沉有弹性、沙瓤多汁的更好吃。"
+    },
+    {
+      "name": "丝瓜",
+      "category": "蔬菜",
+      "months": [6, 7, 8, 9],
+      "region": "通用",
+      "tip": "表皮翠绿、棱角分明、大小适中且无发软的较嫩。"
+    },
+    {
+      "name": "莲藕",
+      "category": "蔬菜",
+      "months": [9, 10, 11, 12],
+      "region": "通用",
+      "tip": "选粗壮饱满、表皮无明显碰伤的；炖汤选粉藕，清炒选脆藕。"
+    },
+    {
+      "name": "螃蟹",
+      "category": "水产",
+      "months": [9, 10, 11],
+      "region": "通用",
+      "tip": "看蟹壳青亮、腹壳饱满、掂量分量重且活力好的。"
+    },
+    {
+      "name": "南瓜",
+      "category": "蔬菜",
+      "months": [8, 9, 10, 11],
+      "region": "通用",
+      "tip": "瓜皮坚硬、颜色深沉、瓜蒂干枯微卷的通常更面甜。"
+    },
+    {
+      "name": "白萝卜",
+      "category": "蔬菜",
+      "months": [10, 11, 12, 1, 2],
+      "region": "通用",
+      "tip": "选表皮光滑洁白、拿在手里沉甸甸、不糠心的。"
+    },
+    {
+      "name": "大白菜",
+      "category": "蔬菜",
+      "months": [10, 11, 12, 1, 2],
+      "region": "北方/通用",
+      "tip": "选菜叶包心紧实、帮薄叶嫩、无黑斑的。"
+    },
+    {
+      "name": "冬笋",
+      "category": "蔬菜",
+      "months": [11, 12, 1, 2],
+      "region": "南方/通用",
+      "tip": "壳紧肉厚、黄中带白、分量沉的品质较好。"
+    },
+    {
+      "name": "羊肉",
+      "category": "肉禽",
+      "months": [10, 11, 12, 1, 2],
+      "region": "通用",
+      "tip": "瘦肉红润、脂肪洁白紧实、无刺鼻异味的较新鲜。"
+    },
+    {
+      "name": "香菇",
+      "category": "菌菇",
+      "months": [11, 12, 1, 2, 3],
+      "region": "通用",
+      "tip": "菌盖厚实微卷、菌褶紧密洁白、香气浓郁的更佳。"
+    }
+  ],
+  "recipes": [
+    {
+      "title": "番茄炒蛋",
+      "meal_type": "荤菜",
+      "cook_minutes": 12,
+      "servings": 2,
+      "ingredients": [
+        { "name": "番茄", "amount": "250g" },
+        { "name": "鸡蛋", "amount": "3个" },
+        { "name": "葱花", "amount": "10g" }
+      ],
+      "steps": [
+        "番茄洗净切块，鸡蛋加少许盐打散。",
+        "热锅放油先炒鸡蛋至七成熟盛出。",
+        "锅中补少许油下番茄翻炒出汁，倒回鸡蛋加盐和少许糖调味，撒葱花出锅。"
+      ],
+      "season_tags": "春夏,快手,下饭"
+    },
+    {
+      "title": "清炒空心菜",
+      "meal_type": "素菜",
+      "cook_minutes": 8,
+      "servings": 2,
+      "ingredients": [
+        { "name": "空心菜", "amount": "300g" },
+        { "name": "蒜", "amount": "15g" },
+        { "name": "小米辣", "amount": "1个" }
+      ],
+      "steps": [
+        "空心菜摘洗干净沥干水分，蒜切末，小米辣切圈。",
+        "大火热油爆香蒜末和小米辣。",
+        "倒入空心菜快速大火翻炒断生，加盐炒匀即可出锅。"
+      ],
+      "season_tags": "夏秋,快手,清淡"
+    },
+    {
+      "title": "白萝卜炖排骨",
+      "meal_type": "汤羹",
+      "cook_minutes": 55,
+      "servings": 3,
+      "ingredients": [
+        { "name": "白萝卜", "amount": "400g" },
+        { "name": "排骨", "amount": "450g" },
+        { "name": "姜", "amount": "15g" },
+        { "name": "葱", "amount": "15g" }
+      ],
+      "steps": [
+        "排骨冷水下锅焯水撇去浮沫，捞出冲洗干净；白萝卜去皮切滚刀块。",
+        "排骨和姜片入锅加足量热水，大火烧开后转小火炖约 35 分钟。",
+        "放入白萝卜继续炖 15 分钟至萝卜软烂，加盐和胡椒粉调味，撒葱花。"
+      ],
+      "season_tags": "秋冬,暖身,家常"
+    },
+    {
+      "title": "冬笋炒肉片",
+      "meal_type": "荤菜",
+      "cook_minutes": 18,
+      "servings": 2,
+      "ingredients": [
+        { "name": "冬笋", "amount": "200g" },
+        { "name": "猪瘦肉", "amount": "180g" },
+        { "name": "青椒", "amount": "1个" },
+        { "name": "蒜", "amount": "10g" }
+      ],
+      "steps": [
+        "冬笋切片焯水 2 分钟捞出；瘦肉切薄片加生抽、淀粉抓匀；青椒切块。",
+        "热油滑炒肉片至变色盛出。",
+        "爆香蒜末，下冬笋和青椒翻炒断生，倒回肉片加生抽和少许盐翻炒均匀。"
+      ],
+      "season_tags": "秋冬,鲜香,快手"
+    },
+    {
+      "title": "丝瓜蛋花汤",
+      "meal_type": "汤羹",
+      "cook_minutes": 10,
+      "servings": 2,
+      "ingredients": [
+        { "name": "丝瓜", "amount": "250g" },
+        { "name": "鸡蛋", "amount": "2个" },
+        { "name": "姜", "amount": "10g" }
+      ],
+      "steps": [
+        "丝瓜去皮切滚刀块，鸡蛋打散备用。",
+        "锅中放少许油炒香姜丝，加丝瓜翻炒片刻后倒入清水煮开。",
+        "煮至丝瓜变软透明，淋入蛋液搅出蛋花，加盐和几滴香油调味。"
+      ],
+      "season_tags": "夏秋,清淡,快手"
+    },
+    {
+      "title": "香菇青菜",
+      "meal_type": "素菜",
+      "cook_minutes": 15,
+      "servings": 2,
+      "ingredients": [
+        { "name": "香菇", "amount": "120g" },
+        { "name": "大白菜", "amount": "250g" },
+        { "name": "蒜", "amount": "10g" }
+      ],
+      "steps": [
+        "香菇洗净切片，大白菜切段，蒜切末。",
+        "热锅下蒜末爆香，放入香菇翻炒至出香味。",
+        "加入大白菜翻炒至微软，调入蚝油、生抽和少许盐炒匀出锅。"
+      ],
+      "season_tags": "秋冬,快手,低脂"
+    },
+    {
+      "title": "荠菜猪肉饺子",
+      "meal_type": "主食",
+      "cook_minutes": 45,
+      "servings": 3,
+      "ingredients": [
+        { "name": "荠菜", "amount": "300g" },
+        { "name": "猪前腿肉馅", "amount": "250g" },
+        { "name": "饺子皮", "amount": "35张" },
+        { "name": "葱姜水", "amount": "40ml" }
+      ],
+      "steps": [
+        "荠菜焯水后挤干水分切碎，与肉馅混合并分次加入葱姜水搅拌上劲。",
+        "肉馅中加入生抽、香油、盐和少许白胡椒粉拌匀。",
+        "包入饺子皮捏紧，沸水下锅煮至全部浮起且鼓起即可捞出。"
+      ],
+      "season_tags": "春夏,时令,主食"
+    },
+    {
+      "title": "蒜蓉粉丝蒸莲藕夹",
+      "meal_type": "荤菜",
+      "cook_minutes": 25,
+      "servings": 2,
+      "ingredients": [
+        { "name": "莲藕", "amount": "250g" },
+        { "name": "肉末", "amount": "150g" },
+        { "name": "粉丝", "amount": "1把" },
+        { "name": "蒜", "amount": "25g" }
+      ],
+      "steps": [
+        "粉丝提前泡软铺在盘底；莲藕切片（不切断）夹入调好味的肉末。",
+        "藕夹摆在粉丝上，铺上蒜蓉并淋少许生抽、蚝油和食用油。",
+        "水开后上锅大火蒸 12 分钟左右，撒葱花即可。"
+      ],
+      "season_tags": "秋冬,宴客,鲜香"
+    },
+    {
+      "title": "清炖羊肉汤",
+      "meal_type": "汤羹",
+      "cook_minutes": 70,
+      "servings": 3,
+      "ingredients": [
+        { "name": "羊肉", "amount": "500g" },
+        { "name": "白萝卜", "amount": "250g" },
+        { "name": "姜", "amount": "20g" },
+        { "name": "香菜", "amount": "15g" }
+      ],
+      "steps": [
+        "羊肉切块冷水浸泡去血水，焯水后捞出沥干。",
+        "羊肉与姜片入锅加足量热水，小火慢炖约 50 分钟至软烂。",
+        "加入白萝卜块再炖 15 分钟，加盐调味，出锅前撒香菜。"
+      ],
+      "season_tags": "秋冬,暖身,滋补"
+    },
+    {
+      "title": "蜜汁南瓜炒饭",
+      "meal_type": "主食",
+      "cook_minutes": 15,
+      "servings": 2,
+      "ingredients": [
+        { "name": "南瓜", "amount": "200g" },
+        { "name": "隔夜米饭", "amount": "2碗" },
+        { "name": "鸡蛋", "amount": "2个" },
+        { "name": "葱花", "amount": "10g" }
+      ],
+      "steps": [
+        "南瓜去皮切小丁蒸熟压成泥或留一半小丁；鸡蛋炒散。",
+        "锅中放少许油下南瓜泥和南瓜丁炒出香味，加入隔夜米饭炒散。",
+        "倒入鸡蛋和少许盐翻炒均匀，撒葱花即可。"
+      ],
+      "season_tags": "秋冬季,快手,主食"
+    },
+    {
+    "title": "蒜蓉炒菠菜",
+    "meal_type": "素菜",
+    "cook_minutes": 10,
+    "servings": 2,
+    "ingredients": [
+      { "name": "菠菜", "amount": "300g" },
+      { "name": "蒜", "amount": "15g" }
+    ],
+    "steps": [
+      "菠菜去根洗净，锅中烧水加少许盐和几滴油，焯水约 30 秒捞出过凉挤干。",
+      "热锅放少许油爆香蒜末，放入菠菜大火快速翻炒均匀。",
+      "加盐调味，翻炒几下即可出锅。"
+    ],
+    "season_tags": "秋冬,快手,素菜"
+  },
+  {
+    "title": "清炒蚕豆仁",
+    "meal_type": "素菜",
+    "cook_minutes": 12,
+    "servings": 2,
+    "ingredients": [
+      { "name": "蚕豆", "amount": "250g" },
+      { "name": "葱花", "amount": "10g" }
+    ],
+    "steps": [
+      "蚕豆剥壳取豆仁洗净，若豆皮较老可焯水 1 分钟后剥去外皮。",
+      "热锅放油下葱花爆香，倒入蚕豆仁中火翻炒约 3 分钟。",
+      "加少许盐和白糖提鲜，炒匀即可出锅。"
+    ],
+    "season_tags": "春季,时令,素菜"
+  },
+  {
+    "title": "板栗焖鸡块",
+    "meal_type": "荤菜",
+    "cook_minutes": 35,
+    "servings": 3,
+    "ingredients": [
+      { "name": "鸡腿肉", "amount": "450g" },
+      { "name": "板栗", "amount": "200g" },
+      { "name": "姜", "amount": "15g" },
+      { "name": "葱", "amount": "15g" }
+    ],
+    "steps": [
+      "鸡腿肉切块焯水洗净；板栗去壳备用，姜切片，葱切段。",
+      "热锅下姜片和葱段爆香，放入鸡块煸炒至表面微黄。",
+      "加入板栗、生抽、老抽和适量清水，大火烧开后转小火焖约 20 分钟至汤汁浓稠。"
+    ],
+    "season_tags": "秋冬,下饭,荤菜"
+  },
+  {
+    "title": "小炒牛肉丝",
+    "meal_type": "荤菜",
+    "cook_minutes": 15,
+    "servings": 2,
+    "ingredients": [
+      { "name": "牛里脊", "amount": "220g" },
+      { "name": "青椒", "amount": "2个" },
+      { "name": "蒜", "amount": "10g" }
+    ],
+    "steps": [
+      "牛肉切丝加生抽、料酒、黑胡椒和少许淀粉抓匀腌制 10 分钟；青椒切丝。",
+      "热锅多放一点油，大火快速滑炒牛肉丝至七成熟盛出。",
+      "原锅下蒜末和青椒丝炒断生，倒回牛肉丝大火翻炒均匀，加盐调味出锅。"
+    ],
+    "season_tags": "四季,快手,荤菜"
+  },
+  {
+    "title": "冬瓜丸子汤",
+    "meal_type": "汤羹",
+    "cook_minutes": 20,
+    "servings": 3,
+    "ingredients": [
+      { "name": "冬瓜", "amount": "300g" },
+      { "name": "猪肉馅", "amount": "180g" },
+      { "name": "姜", "amount": "10g" },
+      { "name": "葱花", "amount": "10g" }
+    ],
+    "steps": [
+      "冬瓜去皮去籽切薄片；猪肉馅加少许盐、生抽和姜末顺时针搅打上劲。",
+      "锅中加清水和姜片烧开，转中小火用勺子或虎口挤入肉丸，煮至丸子浮起。",
+      "放入冬瓜片煮约 5 分钟至透明熟软，加盐和白胡椒粉调味，撒葱花出锅。"
+    ],
+    "season_tags": "夏秋,清淡,汤羹"
+  },
+  {
+    "title": "山药玉米排骨汤",
+    "meal_type": "汤羹",
+    "cook_minutes": 50,
+    "servings": 3,
+    "ingredients": [
+      { "name": "排骨", "amount": "400g" },
+      { "name": "山药", "amount": "200g" },
+      { "name": "玉米", "amount": "1根" },
+      { "name": "姜", "amount": "15g" }
+    ],
+    "steps": [
+      "排骨焯水洗净；玉米切段，山药戴手套去皮切滚刀块后泡入清水防氧化。",
+      "排骨和姜片入锅加足量热水，大火煮沸后转小火炖 30 分钟。",
+      "加入玉米和山药继续炖 15 分钟至山药粉糯，加盐调味即可。"
+    ],
+    "season_tags": "秋冬,滋补,汤羹"
+  },
+  {
+    "title": "腊味煲仔饭",
+    "meal_type": "主食",
+    "cook_minutes": 30,
+    "servings": 2,
+    "ingredients": [
+      { "name": "大米", "amount": "200g" },
+      { "name": "腊肠", "amount": "2根" },
+      { "name": "小白菜", "amount": "120g" }
+    ],
+    "steps": [
+      "大米淘洗干净浸泡 20 分钟；腊肠切片，小白菜焯水备用。",
+      "米和水按约 1:1.2 放入砂锅或电饭煲，中小火煮至表面水分快收干时铺上腊肠。",
+      "盖盖转最小火焖 8~10 分钟，关火再焖 5 分钟，摆上小白菜并淋少许煲仔饭酱油拌匀。"
+    ],
+    "season_tags": "秋冬,主食,饱腹"
+  },
+  {
+    "title": "扬州蛋炒饭",
+    "meal_type": "主食",
+    "cook_minutes": 12,
+    "servings": 2,
+    "ingredients": [
+      { "name": "隔夜米饭", "amount": "2碗" },
+      { "name": "鸡蛋", "amount": "2个" },
+      { "name": "火腿丁", "amount": "60g" },
+      { "name": "黄瓜", "amount": "80g" }
+    ],
+    "steps": [
+      "黄瓜切小丁，鸡蛋打散；隔夜米饭提前压散。",
+      "热锅放油倒入蛋液快速划散，趁蛋液未完全凝固时倒入米饭翻炒散开。",
+      "加入火腿丁和黄瓜丁大火翻炒均匀，加盐和少许生抽调味即可出锅。"
+    ],
+    "season_tags": "四季,快手,主食"
+  }
+  ],
+  "takeout_places": [
+    {
+      "shop_name": "老街手工水饺店",
+      "signature_dish": "韭菜猪肉水饺 + 紫菜蛋花汤",
+      "price_level": "20元内",
+      "vibe_tag": "快手解馋",
+      "note": "出餐快、皮薄馅足，工作日不想做饭时的稳妥选择。",
+      "is_avoid": 0,
+      "last_ordered_days_ago": 2
+    },
+    {
+      "shop_name": "绿野轻食沙拉工坊",
+      "signature_dish": "低温慢煮鸡胸藜麦碗",
+      "price_level": "20-35元",
+      "vibe_tag": "轻食减脂",
+      "note": "酱汁分开装，蔬菜新鲜，吃完不会犯困。",
+      "is_avoid": 0,
+      "last_ordered_days_ago": 10
+    },
+    {
+      "shop_name": "川味小馆盖浇饭",
+      "signature_dish": "鱼香肉丝饭 + 荷包蛋",
+      "price_level": "20-35元",
+      "vibe_tag": "重口下饭",
+      "note": "酸甜辣口很下饭，米饭粒粒分明，记得备注少油。",
+      "is_avoid": 0,
+      "last_ordered_days_ago": null
+    },
+    {
+      "shop_name": "潮汕鲜汤粉面铺",
+      "signature_dish": "牛肉丸粿条汤",
+      "price_level": "20元内",
+      "vibe_tag": "轻食减脂",
+      "note": "汤头清甜不油腻，天冷或肠胃想休息时很合适。",
+      "is_avoid": 0,
+      "last_ordered_days_ago": null
+    },
+    {
+      "shop_name": "深夜烤肉饭专门店",
+      "signature_dish": "照烧鸡腿双拼饭",
+      "price_level": "35元以上",
+      "vibe_tag": "重口下饭",
+      "note": "周五犒劳自己首选，分量足，肉给得比较实在。",
+      "is_avoid": 0,
+      "last_ordered_days_ago": null
+    },
+    {
+      "shop_name": "港式茶餐厅快餐",
+      "signature_dish": "滑蛋虾仁饭 + 冻柠茶",
+      "price_level": "20-35元",
+      "vibe_tag": "快手解馋",
+      "note": "蛋很滑嫩，虾仁个头不错，午高峰配送也算准时。",
+      "is_avoid": 0,
+      "last_ordered_days_ago": null
+    },
+    {
+      "shop_name": "某网红预制菜麻辣烫",
+      "signature_dish": "番茄牛腩麻辣烫",
+      "price_level": "20-35元",
+      "vibe_tag": "踩雷避坑",
+      "note": "汤底咸且寡淡，配菜少价格虚高，已拉黑不再点。",
+      "is_avoid": 1,
+      "last_ordered_days_ago": null
+    }
+  ]
+}

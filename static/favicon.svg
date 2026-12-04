@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+    <title id="title">今天吃啥</title>
+    <rect width="64" height="64" rx="16" fill="#314a34"/>
+    <circle cx="32" cy="31" r="25" fill="#3d5a3f" opacity=".55"/>
+    <path d="M23 24c-4-4 3-6 0-10M32 23c-4-5 4-7 0-12M41 24c-3-4 3-6 0-10" fill="none" stroke="#edc66c" stroke-width="2.6" stroke-linecap="round"/>
+    <ellipse cx="32" cy="31" rx="22" ry="6.5" fill="#fffdf8"/>
+    <path d="M10 31h44c-.8 13.6-9.6 23-22 23S10.8 44.6 10 31Z" fill="#f3dfbf"/>
+    <path d="M13 35h38c-2.5 9.2-9.8 15.5-19 15.5S15.5 44.2 13 35Z" fill="#fff8eb"/>
+    <path d="M20 28.5c5.5-4 18.5-4 24 0" fill="none" stroke="#dd654c" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M28 18.5c2.4 1.1 5.6 1.1 8 0" fill="none" stroke="#77906d" stroke-width="3" stroke-linecap="round"/>
+    <path d="M44.5 13.5 56 29M48 11.5l8 18" fill="none" stroke="#fff8eb" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
